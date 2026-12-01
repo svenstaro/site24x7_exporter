@@ -31,8 +31,8 @@ serde_path_to_error = "0.1"
 tokio = { version = "1", features = ["full"] }
 hyper = { version = "1.6", features = ["full"] }
 lazy_static = "1.0"
-strum = { version = "0.27", features = ["derive"] }
-strum_macros = "0.27"
+strum = { version = "0.28", features = ["derive"] }
+strum_macros = "0.28"
 regex = "1"
 chrono = { version = "0.4", features = ["serde"] }
 
