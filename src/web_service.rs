@@ -58,7 +58,7 @@ pub async fn hyper_service(
         Ok(ref current_status_data) => {
             debug!(
                 "Successfully deserialized into this data structure: \n{:#?}",
-                &current_status
+                current_status
             );
             current_status_data.clone()
         }

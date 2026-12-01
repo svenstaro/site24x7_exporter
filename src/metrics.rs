@@ -25,10 +25,10 @@ fn set_metrics_for_monitors(monitors: &[site24x7_types::MonitorMaybe], monitor_g
         for location in &monitor.locations {
             debug!(
                 "Setting site24x7_monitor_up{{monitor_type=\"{}\",monitor_name=\"{}\",monitor_group=\"{}\",location=\"{}\"}} {}",
-                &monitor_type,
-                &monitor.name,
-                &monitor_group,
-                &location.location_name,
+                monitor_type,
+                monitor.name,
+                monitor_group,
+                location.location_name,
                 location.clone().status as i64
             );
             let up_gauge = MONITOR_UP_GAUGE.with_label_values(&[
@@ -66,10 +66,10 @@ fn set_metrics_for_monitors(monitors: &[site24x7_types::MonitorMaybe], monitor_g
             };
             debug!(
                 "Setting site24x7_monitor_latency_seconds{{monitor_type=\"{}\",monitor_name=\"{}\",monitor_group=\"{}\",location=\"{}\"}} {}",
-                &monitor_type,
-                &monitor.name,
-                &monitor_group,
-                &location.location_name,
+                monitor_type,
+                monitor.name,
+                monitor_group,
+                location.location_name,
                 attribute_value,
             );
             let latency_gauge = MONITOR_LATENCY_SECONDS_GAUGE.with_label_values(&[

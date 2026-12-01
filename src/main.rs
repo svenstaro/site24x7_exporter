@@ -3,14 +3,13 @@ use clap::{crate_name, crate_version, Parser};
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as ServerBuilder;
-use lazy_static::lazy_static;
 use log::{debug, error, info};
 use prometheus::{GaugeVec, IntGaugeVec};
 use simplelog::TermLogger;
 use tokio::net::TcpListener;
 use tokio::sync::RwLock;
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 mod api_communication;
 mod args;
@@ -21,21 +20,23 @@ mod site24x7_types;
 mod web_service;
 mod zoho_types;
 
-lazy_static! {
-    pub static ref CLIENT: reqwest::Client = reqwest::Client::new();
-    pub static ref MONITOR_UP_GAUGE: IntGaugeVec = prometheus::register_int_gauge_vec!(
+pub static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
+pub static MONITOR_UP_GAUGE: LazyLock<IntGaugeVec> = LazyLock::new(|| {
+    prometheus::register_int_gauge_vec!(
         "site24x7_monitor_up",
         "Current health status of the monitor (1 = UP, 0 = DOWN).",
         &["monitor_type", "monitor_name", "monitor_group", "location"]
     )
-    .expect("Couldn't create monitor_up metric");
-    pub static ref MONITOR_LATENCY_SECONDS_GAUGE: GaugeVec = prometheus::register_gauge_vec!(
+    .expect("Couldn't create monitor_up metric")
+});
+pub static MONITOR_LATENCY_SECONDS_GAUGE: LazyLock<GaugeVec> = LazyLock::new(|| {
+    prometheus::register_gauge_vec!(
         "site24x7_monitor_latency_seconds",
         "Last measured latency in seconds.",
         &["monitor_type", "monitor_name", "monitor_group", "location"]
     )
-    .expect("Couldn't create monitor_latency_seconds metric");
-}
+    .expect("Couldn't create monitor_latency_seconds metric")
+});
 
 #[tokio::main]
 async fn main() -> Result<()> {
