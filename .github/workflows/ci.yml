@@ -14,17 +14,20 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         components: rustfmt
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: cargo build --all
       - run: cargo fmt --all -- --check
       - run: cargo clippy -- -D warnings
 
-      - run: cargo install cargo-tarpaulin
+      - name: Install tarpaulin
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tarpaulin
         if: matrix.os == 'ubuntu-latest'
       - run: cargo tarpaulin --out xml
         if: matrix.os == 'ubuntu-latest'
       - name: Upload coverage report to codecov.io
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}

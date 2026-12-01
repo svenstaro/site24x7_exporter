@@ -23,7 +23,7 @@ pub async fn get_access_token(
         grant_type: "refresh_token".into(),
     };
 
-    let access_token_endpoint = format!("{}/oauth/v2/token", &site24x7_client_info.zoho_endpoint);
+    let access_token_endpoint = format!("{}/oauth/v2/token", site24x7_client_info.zoho_endpoint);
     info!("Requesting access token from {}", access_token_endpoint);
     debug!(
         "Getting access token with info:\n{:#?}",
