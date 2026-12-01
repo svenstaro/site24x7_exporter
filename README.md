@@ -151,7 +151,7 @@ The limit seems to be around 70000 per day so polling every 5 seconds should be 
 
 If you want to run the test suite, you'll need to run it as
 
-    cargo test -- --test-threads 1 --nocapture
+    cargo test
 
 ## Releasing
 

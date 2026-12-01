@@ -1,6 +1,5 @@
-use assert_cmd::prelude::*;
+use assert_cmd::cargo::cargo_bin_cmd;
 use clap::{crate_name, crate_version};
-use std::process::Command;
 
 /// Error type used by tests
 pub type Error = Box<dyn std::error::Error>;
@@ -8,7 +7,7 @@ pub type Error = Box<dyn std::error::Error>;
 /// Show help and exit.
 #[test]
 fn help_shows() -> Result<(), Error> {
-    Command::cargo_bin("site24x7_exporter")?
+    cargo_bin_cmd!()
         .arg("--help")
         .assert()
         .success();
@@ -19,7 +18,7 @@ fn help_shows() -> Result<(), Error> {
 /// Show version and exit.
 #[test]
 fn version_shows() -> Result<(), Error> {
-    Command::cargo_bin("site24x7_exporter")?
+    cargo_bin_cmd!()
         .arg("-V")
         .assert()
         .success()
