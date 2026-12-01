@@ -122,37 +122,37 @@ fn cleanup_metrics_for_monitors(
             let current_monitor_group = metric
                 .get_label()
                 .iter()
-                .find(|l| l.get_name() == "monitor_group")
+                .find(|l| l.name() == "monitor_group")
                 .unwrap()
-                .get_value();
+                .value();
             if current_monitor_group != monitor_group {
                 continue;
             }
             let monitor_type = metric
                 .get_label()
                 .iter()
-                .find(|l| l.get_name() == "monitor_type")
+                .find(|l| l.name() == "monitor_type")
                 .unwrap()
-                .get_value();
+                .value();
             let monitor_name = metric
                 .get_label()
                 .iter()
-                .find(|l| l.get_name() == "monitor_name")
+                .find(|l| l.name() == "monitor_name")
                 .unwrap()
-                .get_value();
+                .value();
             let location_name = metric
                 .get_label()
                 .iter()
-                .find(|l| l.get_name() == "location")
+                .find(|l| l.name() == "location")
                 .unwrap()
-                .get_value();
+                .value();
             if !has_monitor_with_label_values(monitors, monitor_type, monitor_name, location_name) {
                 let mut labels = HashMap::new();
                 labels.insert("monitor_type", monitor_type);
                 labels.insert("monitor_name", monitor_name);
                 labels.insert("monitor_group", monitor_group);
                 labels.insert("location", location_name);
-                if metric_family.get_name() == "site24x7_monitor_up" {
+                if metric_family.name() == "site24x7_monitor_up" {
                     info!("Cleaning up now-missing metric site24x7_monitor_up{{monitor_type=\"{}\",monitor_name=\"{}\",monitor_group=\"{}\",location=\"{}\"}}",
                         monitor_type,
                         monitor_name,
@@ -160,7 +160,7 @@ fn cleanup_metrics_for_monitors(
                         location_name,
                     );
                     MONITOR_UP_GAUGE.remove(&labels).unwrap();
-                } else if metric_family.get_name() == "site24x7_monitor_latency_seconds" {
+                } else if metric_family.name() == "site24x7_monitor_latency_seconds" {
                     info!("Cleaning up now-missing metric site24x7_monitor_latency_seconds{{monitor_type=\"{}\",monitor_name=\"{}\",monitor_group=\"{}\",location=\"{}\"}}",
                         monitor_type,
                         monitor_name,
@@ -199,6 +199,8 @@ pub fn update_metrics_from_current_status(current_status_data: &CurrentStatusDat
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Mutex, MutexGuard};
+
     use anyhow::Result;
     use pretty_assertions::assert_eq;
     use prometheus::{Encoder, TextEncoder};
@@ -207,12 +209,17 @@ mod tests {
 
     use super::*;
 
-    /// Since we're using the global exporter, tests can influence and will influence eachother via
-    /// global state. We'll therefore have to call this function before every test to make sure we
-    /// start with a clean slate.
-    fn clear_state() {
+    // Tests share the global exporter and its registry so only one test may touch metrics at a
+    // time. As such, we need to serialize the tests. Not great but it's fast enough that we don't care.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    /// Reset the global gauges for a clean slate and hold the test lock until the calling test
+    /// finishes.
+    fn clear_state() -> MutexGuard<'static, ()> {
+        let guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         MONITOR_UP_GAUGE.reset();
         MONITOR_LATENCY_SECONDS_GAUGE.reset();
+        guard
     }
 
     /// Return whether `metric_name` has a label `label_name` having `label_value` in a list `metric_families`.
@@ -222,14 +229,11 @@ mod tests {
         label_name: &str,
         label_value: &str,
     ) -> bool {
-        if let Some(metric_families) = metric_families
-            .iter()
-            .find(|mf| mf.get_name() == metric_name)
-        {
+        if let Some(metric_families) = metric_families.iter().find(|mf| mf.name() == metric_name) {
             metric_families.get_metric().iter().any(|m| {
                 m.get_label()
                     .iter()
-                    .any(|l| l.get_name() == label_name && l.get_value() == label_value)
+                    .any(|l| l.name() == label_name && l.value() == label_value)
             })
         } else {
             false
@@ -239,7 +243,7 @@ mod tests {
     #[test]
     /// If we get an entirely empty body, we don't want to see any metrics getting created.
     fn no_metrics_are_created_if_empty_body() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data = parse_current_status(include_str!("../tests/data/empty_response.json"))?;
         update_metrics_from_current_status(&data);
         assert!(prometheus::gather().is_empty());
@@ -249,7 +253,7 @@ mod tests {
     #[test]
     /// A simple case where we expect to find two locations in the output.
     fn simple_two_locations() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data = parse_current_status(include_str!("../tests/data/simple_two_locations.json"))?;
         update_metrics_from_current_status(&data);
         assert_eq!(
@@ -282,7 +286,7 @@ mod tests {
     #[test]
     /// A removed location should disappear.
     fn removed_location_should_disappear() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data_before =
             parse_current_status(include_str!("../tests/data/simple_two_locations.json"))?;
         let data_after =
@@ -314,7 +318,7 @@ mod tests {
     #[test]
     /// A removed monitor should disappear.
     fn removed_monitors_should_disappear() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data_before =
             parse_current_status(include_str!("../tests/data/simple_two_monitors.json"))?;
         let data_after =
@@ -351,7 +355,7 @@ mod tests {
     /// which will cause it to not report an `attribute_value`.
     /// It's better to keep the old value in that case.
     fn keep_old_value_if_update_is_invalid() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data_before =
             parse_current_status(include_str!("../tests/data/simple_two_locations.json"))?;
         let data_after =
@@ -385,7 +389,7 @@ mod tests {
     ///
     /// See https://prometheus.io/docs/practices/instrumentation/#avoid-missing-metrics
     fn report_inf_for_down_monitor() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let data = parse_current_status(include_str!("../tests/data/down_monitor.json"))?;
         update_metrics_from_current_status(&data);
         assert_eq!(
@@ -405,7 +409,7 @@ mod tests {
     #[test]
     /// Monitors that are down will overwrite previous values with +Inf.
     fn down_monitor_updates_previous_value_to_inf() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let before = parse_current_status(include_str!("../tests/data/simple_two_locations.json"))?;
         let after = parse_current_status(include_str!("../tests/data/down_monitor.json"))?;
         update_metrics_from_current_status(&before);
@@ -439,7 +443,7 @@ mod tests {
     #[test]
     /// Check that there are no changes between two identical status updates.
     fn identical_update_no_changes() -> Result<()> {
-        clear_state();
+        let _lock = clear_state();
         let s = include_str!("../tests/data/full.json");
         let data = parse_current_status(s)?;
         update_metrics_from_current_status(&data);

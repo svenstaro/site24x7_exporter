@@ -1,7 +1,10 @@
 //! Module containing the web service.
 use std::sync::Arc;
 
-use hyper::{header, Body, Method, Request, Response, StatusCode};
+use bytes::Bytes;
+use http_body_util::Full;
+use hyper::body::Incoming;
+use hyper::{header, Method, Request, Response, StatusCode};
 use log::{debug, error, info};
 use prometheus::{Encoder, TextEncoder};
 use tokio::sync::RwLock;
@@ -11,31 +14,31 @@ use crate::metrics::update_metrics_from_current_status;
 use crate::{api_communication::get_access_token, geodata, site24x7_types, CLIENT};
 
 pub async fn hyper_service(
-    req: Request<Body>,
+    req: Request<Incoming>,
     site24x7_client_info: &site24x7_types::Site24x7ClientInfo,
     refresh_token: &str,
     access_token: Arc<RwLock<String>>,
     metrics_path: &str,
     geolocation_path: &str,
-) -> Result<Response<Body>, hyper::Error> {
+) -> Result<Response<Full<Bytes>>, hyper::Error> {
     // Serve geolocation data.
     if req.method() == Method::GET && req.uri().path() == geolocation_path {
         info!("Serving geolocation info");
         return Ok(Response::builder()
             .header("Content-Type", "application/json")
             .header("Access-Control-Allow-Origin", "*")
-            .body(Body::from(
+            .body(Full::new(Bytes::from(
                 serde_json::to_string_pretty(&geodata::get_geolocation_info()).unwrap(),
-            ))
+            )))
             .unwrap());
     }
 
     // Serve default path.
     if req.method() != Method::GET || req.uri().path() != metrics_path {
         info!("Serving default path");
-        return Ok(Response::new(
-            format!("site24x7_exporter\n\nTry {metrics_path}").into(),
-        ));
+        return Ok(Response::new(Full::new(Bytes::from(format!(
+            "site24x7_exporter\n\nTry {metrics_path}"
+        )))));
     }
 
     info!("Serving metrics");
@@ -77,7 +80,7 @@ pub async fn hyper_service(
                     error!("{:?}", e);
                     return Ok(Response::builder()
                         .status(StatusCode::INTERNAL_SERVER_ERROR)
-                        .body(Body::from(e.to_string()))
+                        .body(Full::new(Bytes::from(e.to_string())))
                         .unwrap());
                 }
             };
@@ -95,7 +98,7 @@ pub async fn hyper_service(
                     error!("{:?}", e);
                     return Ok(Response::builder()
                         .status(StatusCode::INTERNAL_SERVER_ERROR)
-                        .body(Body::from(e.to_string()))
+                        .body(Full::new(Bytes::from(e.to_string())))
                         .unwrap());
                 }
             }
@@ -105,7 +108,7 @@ pub async fn hyper_service(
             error!("{:?}", e);
             return Ok(Response::builder()
                 .status(StatusCode::INTERNAL_SERVER_ERROR)
-                .body(Body::from(e.to_string()))
+                .body(Full::new(Bytes::from(e.to_string())))
                 .unwrap());
         }
     };
@@ -119,6 +122,6 @@ pub async fn hyper_service(
     Ok(Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, encoder.format_type())
-        .body(Body::from(buffer))
+        .body(Full::new(Bytes::from(buffer)))
         .unwrap())
 }

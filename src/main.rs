@@ -1,11 +1,13 @@
 use anyhow::{Context, Result};
 use clap::{crate_name, crate_version, Parser};
-use hyper::service::{make_service_fn, service_fn};
-use hyper::Server;
+use hyper::service::service_fn;
+use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::server::conn::auto::Builder as ServerBuilder;
 use lazy_static::lazy_static;
-use log::{debug, info};
+use log::{debug, error, info};
 use prometheus::{GaugeVec, IntGaugeVec};
 use simplelog::TermLogger;
+use tokio::net::TcpListener;
 use tokio::sync::RwLock;
 
 use std::sync::Arc;
@@ -108,14 +110,24 @@ async fn main() -> Result<()> {
 
     let metrics_path = args.metrics_path.to_string();
     let geolocation_path = args.geolocation_path.to_string();
-    let make_service = make_service_fn(move |_conn| {
+
+    let listener = TcpListener::bind(args.listen_address)
+        .await
+        .context("Couldn't bind listener")?;
+    info!("Listening on {}", args.listen_address);
+
+    loop {
+        let (stream, _addr) = listener.accept().await.context("Couldn't accept")?;
+        let io = TokioIo::new(stream);
+
         let site24x7_client_info = site24x7_client_info.clone();
         let refresh_token = refresh_token.clone();
         let access_token = access_token.clone();
         let metrics_path = metrics_path.clone();
         let geolocation_path = geolocation_path.clone();
-        async move {
-            Ok::<_, hyper::Error>(service_fn(move |req| {
+
+        tokio::spawn(async move {
+            let service = service_fn(move |req| {
                 let site24x7_client_info = site24x7_client_info.clone();
                 let refresh_token = refresh_token.clone();
                 let access_token = access_token.clone();
@@ -132,11 +144,14 @@ async fn main() -> Result<()> {
                     )
                     .await
                 }
-            }))
-        }
-    });
+            });
 
-    let server = Server::bind(&args.listen_address).serve(make_service);
-
-    server.await.context("Server error")
+            if let Err(e) = ServerBuilder::new(TokioExecutor::new())
+                .serve_connection(io, service)
+                .await
+            {
+                error!("Error serving connection: {:?}", e);
+            }
+        });
+    }
 }
