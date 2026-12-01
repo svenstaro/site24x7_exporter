@@ -34,8 +34,8 @@ hyper-util = { version = "0.1", features = ["tokio", "server", "http1", "http2"]
 http-body-util = "0.1"
 bytes = "1"
 lazy_static = "1.0"
-strum = { version = "0.27", features = ["derive"] }
-strum_macros = "0.27"
+strum = { version = "0.28", features = ["derive"] }
+strum_macros = "0.28"
 regex = "1"
 chrono = { version = "0.4", features = ["serde"] }
 
