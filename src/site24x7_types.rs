@@ -2,7 +2,7 @@
 use chrono::{DateTime, FixedOffset};
 use serde::{Deserialize, Deserializer};
 use serde_repr::Deserialize_repr;
-use strum_macros::Display;
+use strum::Display;
 use thiserror::Error;
 
 pub static DATE_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.f%z";
